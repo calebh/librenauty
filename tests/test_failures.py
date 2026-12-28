@@ -103,11 +103,14 @@ def test_running_out_of_memory_anywhere(G):
 
 
 def test_deep_recursion_is_an_error_not_a_crash():
+    # nauty recurses once per node here. The graph is large because some
+    # systems give the thread a bigger stack than it asks for.
+    G = nx.empty_graph(30000)
     result = []
 
     def run():
         try:
-            ln.automorphism_group(nx.empty_graph(4000), backend="dense", timeout=60)
+            ln.automorphism_group(G, backend="sparse", timeout=60)
         except ln.NautyError as error:
             result.append(str(error))
 
