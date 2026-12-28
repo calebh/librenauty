@@ -1,0 +1,337 @@
+--- upstream/nautil.c
++++ vendor/nauty/nautil.c
+@@ -1,3 +1,4 @@
++/* Modified for librenauty; see vendor/changes.diff in its source. */
+ /*****************************************************************************
+ *                                                                            *
+ *  Auxiliary source file for version 2.9 of nauty.                           *
+@@ -92,7 +93,6 @@
+ #endif
+ 
+ int labelorg = 0;   /* no TLS_ATTR on purpose */
+-volatile int nauty_kill_request = 0;   /* no TLS_ATTR on purpose */
+ 
+ /* aproto: header new_nauty_protos.h */
+ 
+--- upstream/traces.c
++++ vendor/nauty/traces.c
+@@ -1,3 +1,4 @@
++/* Modified for librenauty; see vendor/changes.diff in its source. */
+ /******************************************************************************
+  *                                                                            *
+  * This is the main file for traces() version 2.2, which is included into     *
+@@ -9902,6 +9903,7 @@
+ void traces_freedyn(void) {
+     /* Free the static dynamic memory used by Traces */
+ #if !MAXN
++    SG_FREE(redgraph);
+     DYNFREE(AUTPERM, AUTPERM_sz);
+     DYNFREE(BreakSteps, BreakSteps_sz);
+     DYNFREE(CStack, CStack_sz);
+--- upstream/nauty-h.in
++++ vendor/nauty/nauty.h
+@@ -1,10 +1,13 @@
++/* Modified for librenauty; see vendor/changes.diff in its source. */
+ /**************************************************************************
+-*    This is the header file for Version @PACKAGE_VERSION@ of nauty().
+-*    @configure_input@
++*    This is the header file for Version 2.9.3 of nauty().
++*    Filled in by librenauty's vendor/update.py.
+ **************************************************************************/
+ 
+ #ifndef  _NAUTY_H_    /* only process this file once */
+ #define  _NAUTY_H_
++
++#include "ln_config.h"
+ 
+ /* The parts between the ==== lines are modified by configure when
+ creating nauty.h out of nauty-h.in.  If configure is not being used,
+@@ -12,40 +15,40 @@
+ ====================================================================*/
+ 
+ /* Check whether various headers or options are available */
+-#define HAVE_UNISTD_H  @header_unistd_h@    /* <unistd.h> */
+-#define HAVE_SYSTYPES_H  @header_sys_types_h@    /* <sys/types.h> */
+-#define HAVE_STDDEF_H  @header_stddef_h@     /* <stddef.h> */
+-#define HAVE_STDLIB_H  @header_stdlib_h@    /* <stdlib.h> */
+-#define HAVE_STRING_H  @header_string_h@    /* <string.h> */
+-#define HAVE_LIMITS_H  @header_limits_h@    /* <limits.h> */
+-#define HAVE_STDINT_H  @header_stdint_h@    /* <stdint.h> */
+-#define MALLOC_DEC @malloc_dec@  /* 1 = malloc() is declared in stdlib.h, */
++#define HAVE_UNISTD_H  LN_HAVE_UNISTD_H    /* <unistd.h> */
++#define HAVE_SYSTYPES_H  1    /* <sys/types.h> */
++#define HAVE_STDDEF_H  1     /* <stddef.h> */
++#define HAVE_STDLIB_H  1    /* <stdlib.h> */
++#define HAVE_STRING_H  1    /* <string.h> */
++#define HAVE_LIMITS_H  1    /* <limits.h> */
++#define HAVE_STDINT_H  1    /* <stdint.h> */
++#define MALLOC_DEC 1  /* 1 = malloc() is declared in stdlib.h, */
+                                  /* 2 = in malloc.h, 0 = in neither place */
+-#define HAVE_FLOCKFILE @have_flockfile@  /* Whether flockfile() is available */
+-#define HAS_STDIO_UNLOCK @stdio_nolock@  /* Whether there are getc_unlocked, */
++#define HAVE_FLOCKFILE 0  /* Whether flockfile() is available */
++#define HAS_STDIO_UNLOCK 0  /* Whether there are getc_unlocked, */
+                                /* putc_unlocked,flockfile and funlockfile */
+-#define STDIO_UNLOCK_DECL @unlocked_dec@  /* is getc_unlocked() declared */
+-#define STDIO_FLOCKFILE_DECL @flockfile_dec@  /* is flockfile() declared */
+-#define HAVE_WRITE @have_write@  /* Whether write() is available */
+-
+-#define DEFAULT_WORDSIZE @default_wordsize@
++#define STDIO_UNLOCK_DECL 1  /* is getc_unlocked() declared */
++#define STDIO_FLOCKFILE_DECL 1  /* is flockfile() declared */
++#define HAVE_WRITE 0  /* Whether write() is available */
++
++#define DEFAULT_WORDSIZE 64
+ 
+ /* Note that thread-local storage (TLS) is only useful for running nauty
+    in multiple threads and will slow it down a little otherwise. */
+-#define TLS_SUPPORTED @tls_supported@   /* Compiler supports thread-local */
++#define TLS_SUPPORTED 1   /* Compiler supports thread-local */
+ 
+ /* If USE_TLS is defined, define TLS_ATTR to be the attribute name
+    for TLS and define HAVE_TLS=1.  Otherwise define TLS_ATTR to be empty
+    and HAVE_TLS=0.  USE_TLS can be defined on the command line or by
+    configuring with --enable-tls. */
+ #ifndef USE_TLS
+-@use_tls@
++#define USE_TLS
+ #endif
+ #ifdef USE_TLS
+ #if !TLS_SUPPORTED
+  #error "TLS is requested but not available"
+ #else
+-#define TLS_ATTR @ac_cv_tls@
++#define TLS_ATTR LN_THREAD_LOCAL
+ #define HAVE_TLS 1
+ #endif
+ #else
+@@ -54,7 +57,7 @@
+ #endif
+ 
+ /* Function noreturn attribute, if any */
+-#define C_NORET_ATTR @ac_cv_noret@   /* Only for C */
++#define C_NORET_ATTR LN_NORETURN   /* Only for C */
+ 
+ #ifndef __cplusplus
+ #define NORET_ATTR C_NORET_ATTR
+@@ -68,12 +71,12 @@
+ #define NORET_ATTR
+ #endif
+ 
+-#define USE_ANSICONTROLS @have_ansicontrols@ 
++#define USE_ANSICONTROLS 0 
+                           /* whether --enable-ansicontrols is used */
+-#define FLEX_ARRAY_OK @flex_array_ok@
++#define FLEX_ARRAY_OK 1
+  /* whether the compiler supports flexible array members in structures */
+ 
+-#define NAUTY_LARGEFILE_OPTS @nauty_largefile@
++#define NAUTY_LARGEFILE_OPTS 0
+ #undef _FILE_OFFSET_BITS
+ #if NAUTY_LARGEFILE_OPTS == 1
+ #define _FILE_OFFSET_BITS 64
+@@ -83,7 +86,7 @@
+ #endif
+ 
+ #ifndef _LARGEFILE_SOURCE
+-#define _LARGEFILE_SOURCE @ac_cv_sys_largefile_source@
++#define _LARGEFILE_SOURCE 0
+ #endif
+ #if _LARGEFILE_SOURCE == 0
+ #undef _LARGEFILE_SOURCE
+@@ -98,11 +101,11 @@
+ 
+ /* Support of gcc extensions __builtin_clz, __builtin_clzl, __builtin_clzll */
+ #ifndef HAVE_HWLZCNT
+-#define HAVE_HWLZCNT @have_hwlzcnt@
+-#endif
+-#define HAVE_CLZ @have_clz@
+-#define HAVE_CLZL @have_clzl@
+-#define HAVE_CLZLL @have_clzll@
++#define HAVE_HWLZCNT LN_GNU_BUILTINS
++#endif
++#define HAVE_CLZ LN_GNU_BUILTINS
++#define HAVE_CLZL LN_GNU_BUILTINS
++#define HAVE_CLZLL LN_GNU_BUILTINS
+ 
+ /* Support of gcc extensions
+       __builtin_popcount, __builtin_popcountl, __builtin_popcountll
+@@ -113,19 +116,19 @@
+    for the Intel compiler icc.  These need no compiler switch.
+ */
+ #ifndef HAVE_HWPOPCNT
+-#define HAVE_HWPOPCNT @have_hwpopcnt@
+-#endif
+-#define HAVE_POPCNT @have_popcnt@
+-#define HAVE_POPCNTL @have_popcntl@
+-#define HAVE_POPCNTLL @have_popcntll@
+-#define HAVE_MMPOP32 @have_mmpop32@
+-#define HAVE_MMPOP64 @have_mmpop64@
++#define HAVE_HWPOPCNT 0
++#endif
++#define HAVE_POPCNT LN_GNU_BUILTINS
++#define HAVE_POPCNTL LN_GNU_BUILTINS
++#define HAVE_POPCNTLL LN_GNU_BUILTINS
++#define HAVE_MMPOP32 0
++#define HAVE_MMPOP64 0
+ 
+ #if defined(__unix) || defined(__unix__) || defined(unix)
+ #define SYS_UNIX
+ #endif
+ 
+-#define IS_ARM64 @is_ARM64@
++#define IS_ARM64 LN_IS_ARM64
+ 
+ /*==================================================================*/
+ 
+@@ -356,7 +359,7 @@
+ *                      defined _LARGEFILE_SOURCE and _FILE_OFFSET_BITS       *
+ *                      if needed.                                            *
+ *                                                                            *
+-* @edit_msg@
++* Filled in by librenauty's vendor/update.py.
+ *                                                                            *
+ *****************************************************************************/
+ 
+@@ -455,7 +458,7 @@
+ #define SIZEOF_INT 4
+ #endif
+ #else
+-#define SIZEOF_INT @ac_cv_sizeof_int@
++#define SIZEOF_INT 4
+ #endif
+ 
+ #if defined(LONG_MAX)
+@@ -465,13 +468,13 @@
+ #define SIZEOF_LONG 8
+ #endif
+ #else
+-#define SIZEOF_LONG @ac_cv_sizeof_long@
++#define SIZEOF_LONG 8
+ #endif
+ 
+ #if defined(LLONG_MAX) 
+ #define SIZEOF_LONG_LONG 8
+ #else
+-#define SIZEOF_LONG_LONG @ac_cv_sizeof_long@   /* 0 if nonexistent */
++#define SIZEOF_LONG_LONG 8   /* 0 if nonexistent */
+ #endif
+ 
+ #if defined(_MSC_VER)
+@@ -479,8 +482,8 @@
+ #define SIZEOF_UINT128_T 0
+ #else
+ /* These sizes will be 0 if the type doesn't exist or is disabled */
+-#define SIZEOF_UNINT128 @ac_cv_sizeof_unsigned___int128@
+-#define SIZEOF_UINT128_T @ac_cv_sizeof___uint128_t@ 
++#define SIZEOF_UNINT128 0
++#define SIZEOF_UINT128_T 0 
+ #endif
+ 
+ #if defined(_WIN64)
+@@ -490,7 +493,7 @@
+ #elif defined(UINTPTR_MAX) && UINTPTRMAX == 4294967295UL
+ #define SIZEOF_POINTER 4
+ #else
+-#define SIZEOF_POINTER @ac_cv_sizeof_voidp@
++#define SIZEOF_POINTER 8
+ #endif
+ 
+ /* WORDSIZE is the number of set elements per setword (16, 32 or 64).
+@@ -607,13 +610,13 @@
+ #define NAUTYREQUIRED NAUTYVERSIONID  /* Minimum compatible version */
+ 
+ #if WORDSIZE==16
+-#define NAUTYVERSION "@PACKAGE_VERSION@ (16 bits)"
++#define NAUTYVERSION "2.9.3 (16 bits)"
+ #elif WORDSIZE==32
+-#define NAUTYVERSION "@PACKAGE_VERSION@ (32 bits)"
++#define NAUTYVERSION "2.9.3 (32 bits)"
+ #elif WORDSIZE==64
+-#define NAUTYVERSION "@PACKAGE_VERSION@ (64 bits)"
++#define NAUTYVERSION "2.9.3 (64 bits)"
+ #elif WORDSIZE==128
+-#define NAUTYVERSION "@PACKAGE_VERSION@ (128 bits)"
++#define NAUTYVERSION "2.9.3 (128 bits)"
+ #endif
+ 
+ #ifndef  MAXN  /* maximum allowed n value; use 0 for dynamic sizing. */
+@@ -1144,7 +1147,8 @@
+ #define NAUKILLED    5      /* nauty is terminated early by caught signal */
+ 
+ /* manipulation of real approximation to group size */
+-#define MULTIPLY(s1,s2,i) if ((s1 *= i) >= 1e10) {s1 /= 1e10; s2 += 10;}
++#define MULTIPLY(s1,s2,i) do { int ln_i = (i); ln_factor(ln_i); \
++  if ((s1 *= ln_i) >= 1e10) {s1 /= 1e10; s2 += 10;} } while (0)
+ 
+ struct optionstruct;  /* incomplete definition */
+ 
+@@ -1532,13 +1536,15 @@
+ void writegroupsize(FILE*,double,int);
+ 
+ extern int labelorg;   /* Declared in nautil.c */
+-extern volatile int nauty_kill_request;  /* Also declared in nautil.c */
++#define nauty_kill_request (ln_should_stop())
+ 
+ #ifdef __cplusplus
+ }
+ #endif
+ 
+-/* @edit_msg@ */
+-
++/* Filled in by librenauty's vendor/update.py. */
++
++
++#include "ln_hooks.h"
+ 
+ #endif  /* _NAUTY_H_ */
+--- upstream/naututil-h.in
++++ vendor/nauty/naututil.h
+@@ -1,6 +1,7 @@
++/* Modified for librenauty; see vendor/changes.diff in its source. */
+ /*****************************************************************************
+-* This is the header file for version @PACKAGE_VERSION@ of naututil.c.       *
+-* @configure_input@
++* This is the header file for version 2.9.3 of naututil.c.       *
++* Filled in by librenauty's vendor/update.py.
+ *****************************************************************************/
+ 
+ /* The parts between the ==== lines are modified by configure when
+@@ -13,14 +14,14 @@
+ 
+ /* Check whether various headers are available */
+ 
+-#define HAVE_ISATTY  @have_isatty@     /* if isatty() is available */
+-#define HAVE_TIMES  @have_times@      /* if times() is available */
+-#define HAVE_TIME  @have_time@      /* if time() is available */
+-#define HAVE_GETRUSAGE @have_getrusage@  /* if getrusage() is available */
+-#define HAVE_GETTIMEOFDAY  @have_gettimeofday@  /* if gettimeofday() */
+-#define GETTIMEOFDAY_DECL  @gettimeofday_dec@  /* gettimeofday() declared */
+-#define HAVE_CLOCK_GETTIME  @have_clock_gettime@  /* if clock_gettime() */
+-#define HAVE_CLOCK  @have_clock@  /* if clock() is available */
++#define HAVE_ISATTY  0     /* if isatty() is available */
++#define HAVE_TIMES  0      /* if times() is available */
++#define HAVE_TIME  1      /* if time() is available */
++#define HAVE_GETRUSAGE 0  /* if getrusage() is available */
++#define HAVE_GETTIMEOFDAY  0  /* if gettimeofday() */
++#define GETTIMEOFDAY_DECL  0  /* gettimeofday() declared */
++#define HAVE_CLOCK_GETTIME  0  /* if clock_gettime() */
++#define HAVE_CLOCK  1  /* if clock() is available */
+ 
+ /*==================================================================*/
+ 
+@@ -121,7 +122,7 @@
+ *        8-Apr-24 : prototypes for numloops() and numloops_sg()              *
+ *        9-Mar-25 : changed type of setsize() and setinter()                 *
+ *                                                                            *
+-* @edit_msg@
++* Filled in by librenauty's vendor/update.py.
+ *                                                                            *
+ *****************************************************************************/
+ 
+@@ -352,4 +353,4 @@
+ 
+ #endif 
+ 
+-/* @edit_msg@ */
++/* Filled in by librenauty's vendor/update.py. */
