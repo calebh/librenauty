@@ -1,0 +1,12 @@
+librenauty
+Copyright 2026 Caleb Helbling
+
+This product includes nauty and Traces, Copyright 1984- Brendan McKay and
+2008- Adolfo Piperno, used under the Apache License, Version 2.0. The files are
+in vendor/nauty, and vendor/changes.diff lists how they were modified.
+
+If you use nauty or Traces in your research, their authors ask you to cite:
+
+    B. D. McKay and A. Piperno, Practical Graph Isomorphism, II,
+    Journal of Symbolic Computation 60 (2014), pp. 94-112.
+    https://doi.org/10.1016/j.jsc.2013.09.003

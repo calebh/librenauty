@@ -1,0 +1,4 @@
+include build_ffi.py NOTICE
+recursive-include csrc *.c *.h
+recursive-include vendor *.c *.h *.py *.md *.diff COPYRIGHT LICENSE-2.0.txt
+recursive-include tests *.py

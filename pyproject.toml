@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77", "cffi>=2.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "librenauty"
+version = "0.1.0"
+description = "Canonical labelling, isomorphism and automorphism groups of NetworkX graphs, using nauty and Traces"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "vendor/nauty/COPYRIGHT"]
+authors = [{ name = "Caleb Helbling" }]
+requires-python = ">=3.12"
+dependencies = [
+    "networkx>=3.4",
+    "cffi>=2.0; platform_python_implementation != 'PyPy'",
+]
+keywords = ["graph", "isomorphism", "automorphism", "canonical labelling", "nauty", "traces", "networkx"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: PyPy",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.urls]
+Source = "https://github.com/calebh/librenauty"
+"nauty and Traces" = "https://pallini.di.uniroma1.it/"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+librenauty = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.cibuildwheel]
+build = "cp312-* cp314t-* cp315t-* pp312-*"
+enable = ["pypy"]
+skip = "*-win32 *_i686 *-musllinux_*"
+test-extras = ["test"]
+test-command = "pytest {project}/tests"
