@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# A new push makes the previous run on the same branch pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: ${{ matrix.python }} on ${{ matrix.os }}
