@@ -33,8 +33,14 @@ group.generators                    # dicts from node to image, moved nodes only
 
 ## Install
 
-librenauty needs Python 3.12 or later and runs on CPython and PyPy. It is not on
-PyPI yet. To build it from source you need a C compiler:
+librenauty needs Python 3.12 or later and runs on CPython and PyPy. Releases are
+installed from PyPI:
+
+```
+pip install librenauty
+```
+
+To build the latest source instead, you need a C compiler:
 
 ```
 pip install git+https://github.com/calebh/librenauty
@@ -113,6 +119,10 @@ pytest
 
 To move to a new nauty release, run `python vendor/update.py ARCHIVE` with its
 tarball. It applies librenauty's few changes and stops if one no longer fits.
+
+To publish a release, set the version in `pyproject.toml`, then push a tag with
+the same version, such as `v0.1.0`. CI tests it, builds the wheels and uploads
+them to PyPI.
 
 ## Licence and citation
 
