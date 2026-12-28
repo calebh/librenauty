@@ -4,25 +4,16 @@
    as long as the program. Here every search starts and ends clean: when
    ln_run() returns, for whatever reason, nauty holds no memory. */
 
-#if !defined(_WIN32) && !defined(__APPLE__)
-#define _GNU_SOURCE /* pthread_getattr_np */
-#endif
 #define LN_SHIM
 #include "traces.h"
 #include "nautinv.h"
+#include "platform.h"
 #include "shim.h"
 
 #include <limits.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdint.h>
-
-#if defined(_WIN32)
-#include <windows.h>
-#else
-#include <pthread.h>
-#include <time.h>
-#endif
 
 #if defined(_MSC_VER)
 #define STACK_POINTER() _AddressOfReturnAddress()
@@ -60,51 +51,6 @@ typedef struct {
 
 static LN_THREAD_LOCAL context cx;
 static LN_THREAD_LOCAL long long fail_after = -1;
-
-static double
-now(void)
-{
-#if defined(_WIN32)
-    LARGE_INTEGER count, frequency;
-
-    QueryPerformanceCounter(&count);
-    QueryPerformanceFrequency(&frequency);
-    return (double)count.QuadPart / (double)frequency.QuadPart;
-#else
-    struct timespec t;
-
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
-#endif
-}
-
-/* The lowest address this thread's stack may reach, or NULL if unknown. */
-static const char *
-stack_low(void)
-{
-#if defined(_WIN32)
-    ULONG_PTR low, high;
-
-    GetCurrentThreadStackLimits(&low, &high);
-    return (const char *)low;
-#elif defined(__APPLE__)
-    pthread_t self = pthread_self();
-
-    return (const char *)pthread_get_stackaddr_np(self)
-           - pthread_get_stacksize_np(self);
-#elif defined(__linux__)
-    pthread_attr_t attributes;
-    void *low = NULL;
-    size_t size;
-
-    if (pthread_getattr_np(pthread_self(), &attributes) != 0) return NULL;
-    if (pthread_attr_getstack(&attributes, &low, &size) != 0) low = NULL;
-    pthread_attr_destroy(&attributes);
-    return (const char *)low;
-#else
-    return NULL;
-#endif
-}
 
 /* Leaves the search at once. Used where nauty cannot return an error. */
 static LN_NORETURN void
@@ -229,7 +175,7 @@ ln_should_stop(void)
         return 1;
     }
     if (cx.deadline < 0 && cx.job->tick == NULL) return 0;
-    t = now();
+    t = ln_now();
     if (cx.deadline >= 0 && t >= cx.deadline) {
         cx.stop = LN_TIMEOUT;
         return 1;
@@ -239,7 +185,7 @@ ln_should_stop(void)
             cx.stop = LN_INTERRUPTED;
             return 1;
         }
-        cx.next_tick = now() + TICK_SECONDS;
+        cx.next_tick = ln_now() + TICK_SECONDS;
     }
     return 0;
 }
@@ -467,12 +413,12 @@ ln_run(ln_job *job)
                  "a search is already running in this thread");
         return LN_FAILED;
     }
-    if (low == NULL) low = stack_low();
+    if (low == NULL) low = ln_stack_low();
 
     memset(&cx, 0, sizeof(cx));
     cx.job = job;
     cx.stack_low = low ? low + STACK_MARGIN : NULL;
-    start = now();
+    start = ln_now();
     cx.deadline = job->timeout < 0 ? -1 : start + job->timeout;
     cx.next_tick = start + TICK_SECONDS;
     if (setjmp(cx.bail) == 0) search(job);

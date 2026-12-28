@@ -31,6 +31,10 @@ ffibuilder.cdef('extern "Python" int ln_tick(void);')
 ffibuilder.set_source(
     "librenauty._nauty",
     '#include "shim.h"',
-    sources=["csrc/shim.c", *(f"vendor/nauty/{name}" for name in NAUTY_SOURCES)],
+    sources=[
+        "csrc/shim.c",
+        "csrc/platform.c",
+        *(f"vendor/nauty/{name}" for name in NAUTY_SOURCES),
+    ],
     include_dirs=["csrc", "vendor/nauty"],
 )
