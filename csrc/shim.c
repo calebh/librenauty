@@ -21,6 +21,11 @@
 #define STACK_POINTER() __builtin_frame_address(0)
 #endif
 
+#define SORT_OF_SORT 1
+#define SORT_NAME sort_row
+#define SORT_TYPE1 int
+#include "sorttemplates.c"
+
 #define TICK_SECONDS 0.05
 #define STACK_MARGIN (128 * 1024)
 
@@ -249,37 +254,28 @@ on_traces_generator(int count, int *perm, int n)
 }
 
 /* Applies the canonical labelling to the graph. nauty and Traces also build
-   this graph themselves, but in a different form for each backend. */
-static void
-build_canonical_graph(ln_job *job)
+   this graph themselves, but in a different form for each backend. This is
+   separate from ln_run() so that callers who do not need it do not pay. */
+int
+ln_canonical_edges(int n, size_t *offsets, int *degrees, int *neighbours,
+                   int *lab, int *out)
 {
-    int *position, n = job->n, i, j;
-    size_t next = 0;
-    sparsegraph canon;
+    int *position, *row = out + n, i, j;
 
-    position = ln_malloc(n * sizeof(int));
-    if (allocation_fails()
-        || (job->canon_degrees = malloc(n * sizeof(int))) == NULL
-        || (job->canon_neighbours = malloc((job->nde + 1) * sizeof(int)))
-               == NULL)
-        bail(LN_NO_MEMORY);
-    for (i = 0; i < n; ++i) position[job->lab[i]] = i;
-
-    SG_INIT(canon);
-    canon.nv = n;
-    canon.nde = job->nde;
-    canon.v = ln_malloc(n * sizeof(size_t));
-    canon.d = job->canon_degrees;
-    canon.e = job->canon_neighbours;
+    if (allocation_fails() || (position = malloc(n * sizeof(int))) == NULL)
+        return LN_NO_MEMORY;
+    for (i = 0; i < n; ++i) position[lab[i]] = i;
     for (i = 0; i < n; ++i) {
-        int from = job->lab[i];
-        const int *row = job->neighbours + job->offsets[from];
+        const int *from = neighbours + offsets[lab[i]];
+        int degree = degrees[lab[i]];
 
-        canon.v[i] = next;
-        canon.d[i] = job->degrees[from];
-        for (j = 0; j < canon.d[i]; ++j) canon.e[next++] = position[row[j]];
+        out[i] = degree;
+        for (j = 0; j < degree; ++j) row[j] = position[from[j]];
+        if (degree > 1) sort_row(row, degree);
+        row += degree;
     }
-    sortlists_sg(&canon);
+    free(position);
+    return LN_OK;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -371,9 +367,7 @@ search(ln_job *job)
             snprintf(job->message, sizeof(job->message),
                      "nauty reported error %d", error);
         cx.stop = LN_FAILED;
-        return;
     }
-    if (job->want_canon) build_canonical_graph(job);
 }
 
 /* Returns nauty's static storage to its initial state. The freedyn calls only
@@ -431,13 +425,10 @@ ln_run(ln_job *job)
 void
 ln_release(ln_job *job)
 {
-    free(job->canon_degrees);
-    free(job->canon_neighbours);
     free(job->generator_ends);
     free(job->moved_from);
     free(job->moved_to);
     free(job->factors);
-    job->canon_degrees = job->canon_neighbours = NULL;
     job->moved_from = job->moved_to = NULL;
     job->generator_ends = NULL;
     job->factors = NULL;

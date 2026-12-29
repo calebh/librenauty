@@ -179,7 +179,7 @@ def _canonicalize(graph, backend, timeout, group=False):
 def _search(graph, backend, timeout, *, canon, group):
     backend = _choose_backend(graph, backend)
     if not graph.nodes:  # nauty needs at least one node
-        return Search(array("i"), array("i"), [], [], b"")
+        return Search(array("i"), array("i"), (array("Q"), array("i"), array("i")), [])
     return search(graph, backend, canon=canon, group=group, timeout=timeout)
 
 

@@ -8,6 +8,8 @@ from typing import Any
 
 import networkx as nx
 
+from librenauty._native import canonical_edges
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Certificate:
@@ -34,18 +36,31 @@ class AutomorphismGroup:
 
     def __init__(self, graph, search):
         self._factors = search.order_factors
-        nodes = graph.nodes
-        #: Automorphisms that generate the group. Each is a dict from node to
-        #: image and leaves out the nodes that stay where they are.
-        self.generators: list[dict[Hashable, Hashable]] = [
-            {nodes[i]: nodes[j] for i, j in generator}
-            for generator in search.generators
+        self._nodes = graph.nodes
+        self._generators = search.generators
+        self._representatives = search.orbits
+
+    @cached_property
+    def generators(self) -> list[dict[Hashable, Hashable]]:
+        """Automorphisms that generate the group.
+
+        Each is a dict from node to image and leaves out the nodes that stay
+        where they are.
+        """
+        nodes = self._nodes
+        ends, moved, images = self._generators
+        return [
+            {nodes[i]: nodes[j] for i, j in zip(moved[a:b], images[a:b])}
+            for a, b in zip([0, *ends], ends)
         ]
+
+    @cached_property
+    def orbits(self) -> list[set[Hashable]]:
+        """Sets of nodes that automorphisms can map to one another."""
         orbits: dict[int, set] = {}
-        for node, representative in zip(nodes, search.orbits):
+        for node, representative in zip(self._nodes, self._representatives):
             orbits.setdefault(representative, set()).add(node)
-        #: Sets of nodes that automorphisms can map to one another.
-        self.orbits: list[set[Hashable]] = list(orbits.values())
+        return list(orbits.values())
 
     @cached_property
     def order(self) -> int:
@@ -58,17 +73,24 @@ class AutomorphismGroup:
 
     def __repr__(self):
         return (
-            f"<AutomorphismGroup with {len(self.generators)} generators "
+            f"<AutomorphismGroup with {len(self._generators[0])} generators "
             f"and {len(self.orbits)} orbits>"
         )
 
 
 class CanonicalForm:
-    """Everything one canonical search finds."""
+    """Everything one canonical search finds.
+
+    Each property is worked out when it is first read, without another search.
+    """
 
     def __init__(self, graph, search):
         self._graph = graph
         self._search = search
+
+    @cached_property
+    def _edges(self) -> bytes:
+        return canonical_edges(self._graph, self._search.labelling)
 
     @cached_property
     def labeling(self) -> dict[Hashable, int]:
@@ -90,7 +112,7 @@ class CanonicalForm:
             attributes = {} if label is None else {"label": label}
             canonical.add_nodes_from(range(start, start + size), **attributes)
         packed = array("i")
-        packed.frombytes(self._search.canonical_edges)
+        packed.frombytes(self._edges)
         n = end = len(canonical)
         for node, degree in enumerate(packed[:n]):
             row = packed[end : end + degree]
@@ -103,9 +125,7 @@ class CanonicalForm:
     @cached_property
     def certificate(self) -> Certificate:
         """A value that is equal exactly for isomorphic graphs."""
-        return Certificate(
-            self._graph.directed, self._graph.classes, self._search.canonical_edges
-        )
+        return Certificate(self._graph.directed, self._graph.classes, self._edges)
 
     @cached_property
     def automorphisms(self) -> AutomorphismGroup:

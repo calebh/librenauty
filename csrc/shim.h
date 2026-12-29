@@ -40,8 +40,6 @@ typedef struct {
     int *orbits;
 
     /* Results, released by ln_release(). */
-    int *canon_degrees;     /* n entries */
-    int *canon_neighbours;  /* nde entries, each row sorted */
     size_t num_generators;
     size_t *generator_ends; /* where each generator stops in the next two */
     int *moved_from;
@@ -54,6 +52,11 @@ typedef struct {
 /* Runs one search and returns one of the LN_ codes above. */
 int ln_run(ln_job *job);
 void ln_release(ln_job *job);
+
+/* Writes the canonical graph to out: n degrees, then nde neighbours with each
+   row sorted. lab is the canonical labelling. Returns LN_OK or LN_NO_MEMORY. */
+int ln_canonical_edges(int n, size_t *offsets, int *degrees, int *neighbours,
+                       int *lab, int *out);
 const char *ln_nauty_version(void);
 
 /* For tests: make the nth allocation from now fail in this thread. A negative

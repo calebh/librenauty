@@ -102,6 +102,23 @@ def test_running_out_of_memory_anywhere(G):
         assert failures > 10
 
 
+def test_running_out_of_memory_after_the_search():
+    G = nx.gnp_random_graph(15, 0.3, seed=2, directed=True)
+    for backend in backends_for(G):
+        expected = ln.certificate(G, backend=backend)
+        form = ln.canonicalize(G, backend=backend)
+        for name in ("certificate", "graph"):
+            lib.ln_fail_allocation(0)
+            try:
+                with pytest.raises(MemoryError):
+                    getattr(form, name)
+            finally:
+                lib.ln_fail_allocation(-1)
+        # Reading it again works: the failure was not remembered.
+        assert form.certificate == expected
+        assert nx.is_isomorphic(form.graph, G)
+
+
 def test_deep_recursion_is_an_error_not_a_crash():
     # nauty recurses once per node here. The graph is large because some
     # systems give the thread a bigger stack than it asks for.

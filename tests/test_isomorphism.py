@@ -125,6 +125,32 @@ def test_certificate_survives_pickling():
     assert "10 nodes" in repr(c)
 
 
+@pytest.mark.parametrize("read_first", [False, True])
+def test_canonical_form_survives_pickling(read_first):
+    G = nx.DiGraph([("a", "b"), ("b", "a"), ("b", "c"), ("b", "d")])
+    form = ln.canonicalize(G)
+    if read_first:
+        assert form.certificate and form.graph and form.automorphisms.generators
+    copy = pickle.loads(pickle.dumps(form))
+    assert copy.certificate == form.certificate
+    assert copy.labeling == form.labeling
+    assert nx.utils.graphs_equal(copy.graph, form.graph)
+    assert copy.automorphisms.generators == [{"c": "d", "d": "c"}]
+    assert copy.automorphisms.orbits == form.automorphisms.orbits
+    assert copy.automorphisms.order == 2
+
+
+def test_canonical_form_does_not_see_later_changes():
+    G = nx.path_graph(4)
+    expected = ln.certificate(G)
+    form = ln.canonicalize(G)
+    G.add_edge(0, 3)
+    G.add_edge(3, 4)
+    assert form.certificate == expected
+    assert nx.is_isomorphic(form.graph, nx.path_graph(4))
+    assert form.automorphisms.orbits == [{0, 3}, {1, 2}]
+
+
 def test_multigraphs_are_refused():
     for G in (nx.MultiGraph([(0, 1)]), nx.MultiDiGraph([(0, 1)])):
         with pytest.raises(nx.NetworkXNotImplemented, match="parallel"):

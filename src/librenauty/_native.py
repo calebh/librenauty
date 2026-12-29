@@ -28,9 +28,10 @@ class Search(NamedTuple):
 
     labelling: array  # labelling[i] is the node in canonical position i
     orbits: array  # orbits[i] is the smallest node in the orbit of i
-    generators: list  # each is a list of (node, image) pairs, moved nodes only
+    # Three arrays: where each generator stops in the other two, the nodes that
+    # it moves, and their images.
+    generators: tuple
     order_factors: list  # the group order is their product
-    canonical_edges: bytes  # degrees, then sorted rows, of the canonical graph
 
 
 # Python runs signal handlers only between bytecodes, so a long search would
@@ -87,9 +88,8 @@ def search(graph, backend, *, canon, group, timeout):
         return Search(
             labelling,
             orbits,
-            _generators(job) if group else [],
+            _generators(job),
             ffi.unpack(job.factors, job.num_factors) if job.num_factors else [],
-            _canonical_edges(job) if canon else b"",
         )
     finally:
         lib.ln_release(job)
@@ -111,21 +111,37 @@ def _raise(status, message):
     raise NautyError(message or "nauty failed")
 
 
-def _canonical_edges(job):
-    int_size = ffi.sizeof("int")
-    return bytes(ffi.buffer(job.canon_degrees, job.n * int_size)) + bytes(
-        ffi.buffer(job.canon_neighbours, job.nde * int_size)
+def canonical_edges(graph, labelling):
+    """Degrees, then sorted rows, of the canonical graph, as bytes."""
+    n = len(graph.nodes)
+    if n == 0:
+        return b""
+    out = array("i", bytes(4 * (n + len(graph.neighbours))))
+    status = lib.ln_canonical_edges(
+        n,
+        ffi.from_buffer("size_t[]", graph.offsets),
+        ffi.from_buffer("int[]", graph.degrees),
+        ffi.from_buffer("int[]", graph.neighbours or array("i", [0])),
+        ffi.from_buffer("int[]", labelling),
+        ffi.from_buffer("int[]", out),
     )
+    if status != lib.LN_OK:
+        _raise(status, "")
+    return out.tobytes()
 
 
 def _generators(job):
     count = job.num_generators
-    if count == 0:
-        return []
-    ends = ffi.unpack(job.generator_ends, count)
-    nodes = ffi.unpack(job.moved_from, ends[-1])
-    images = ffi.unpack(job.moved_to, ends[-1])
-    return [
-        list(zip(nodes[start:end], images[start:end]))
-        for start, end in zip([0, *ends], ends)
-    ]
+    moved = job.generator_ends[count - 1] if count else 0
+    return (
+        _copy("Q", job.generator_ends, count),
+        _copy("i", job.moved_from, moved),
+        _copy("i", job.moved_to, moved),
+    )
+
+
+def _copy(typecode, pointer, length):
+    copy = array(typecode)
+    if length:
+        copy.frombytes(ffi.buffer(pointer, length * copy.itemsize))
+    return copy
